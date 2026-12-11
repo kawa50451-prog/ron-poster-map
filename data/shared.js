@@ -1,7 +1,7 @@
 window.SHARED_DATA = {
   "schemaVersion": 2,
-  "dataVersion": "2026-12-11T08:20:26.886Z",
-  "updatedAt": "2026-12-11T08:20:26.886Z",
+  "dataVersion": "2026-12-11T09:10:00.000Z",
+  "updatedAt": "2026-12-11T09:10:00.000Z",
   "settings": {
     "baseUrl": "https://readyorlab.com/"
   },
@@ -165,7 +165,7 @@ window.SHARED_DATA = {
       "building": "体育館",
       "floor": "階不明",
       "name": "体育館",
-      "positionNote": "",
+      "positionNote": "体育館が避難所に指定されているか未確認。印刷前に確かめる",
       "x": 0.8071853821901773,
       "y": 0.3668542878745571,
       "code": "g01",
@@ -607,167 +607,182 @@ window.SHARED_DATA = {
         "1": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B3",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "red",
-          "secondTheme": "purple"
+          "theme": "green",
+          "secondTheme": "green",
+          "headline": "その設計、／地震に／勝てるか。"
         },
         "2": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B3",
+          "heading": "",
           "nature": "滞留型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "purple",
-          "secondTheme": "blue"
+          "theme": "green",
+          "secondTheme": "green",
+          "headline": "防災を／学生の手で／ゲームに。"
         },
         "3": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "滞留型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "blue",
-          "secondTheme": "green"
+          "theme": "yellow",
+          "secondTheme": "yellow",
+          "headline": "待ち時間に／防災を／1ターン。"
         },
         "4": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "green",
-          "secondTheme": "yellow"
+          "theme": "yellow",
+          "secondTheme": "yellow",
+          "headline": "その備え、／デッキに／入れよう"
         },
         "5": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "yellow",
-          "secondTheme": "red"
+          "theme": "purple",
+          "secondTheme": "purple",
+          "headline": "授業の合間に／1戦どう？"
         },
         "6": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "red",
-          "secondTheme": "purple"
+          "theme": "purple",
+          "secondTheme": "purple",
+          "headline": "その備え、／デッキに／入れよう"
         },
         "7": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
-          "nature": "通過型",
-          "status": "未着手",
-          "date": "",
-          "memo": "",
-          "theme": "purple",
-          "secondTheme": "blue"
-        },
-        "8": {
-          "enabled": true,
-          "poster": "2027 A3",
-          "heading": "B2",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
           "theme": "blue",
-          "secondTheme": "green"
+          "secondTheme": "blue",
+          "headline": "新潟を／守りきれるか。"
         },
-        "9": {
+        "8": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B2",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "green",
-          "secondTheme": "yellow"
+          "theme": "red",
+          "secondTheme": "red",
+          "headline": "昼ごはんの後に／もう1戦。"
+        },
+        "9": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "red",
+          "secondTheme": "red",
+          "headline": "ランチの後は／防災バトル。"
         },
         "10": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
           "theme": "yellow",
-          "secondTheme": "red"
+          "secondTheme": "yellow",
+          "headline": "その備え、／デッキに／入れよう"
         },
         "11": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B2",
+          "heading": "",
+          "nature": "滞留型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "blue",
+          "secondTheme": "blue",
+          "headline": "ひと休みに／防災を／1ゲーム。"
+        },
+        "12": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "green",
+          "secondTheme": "green",
+          "headline": "防災を／学生の手で／ゲームに。"
+        },
+        "13": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "",
           "nature": "滞留型",
           "status": "未着手",
           "date": "",
           "memo": "",
           "theme": "red",
-          "secondTheme": "purple"
-        },
-        "12": {
-          "enabled": true,
-          "poster": "2027 A3",
-          "heading": "B3",
-          "nature": "通過型",
-          "status": "未着手",
-          "date": "",
-          "memo": "",
-          "theme": "purple",
-          "secondTheme": "blue"
-        },
-        "13": {
-          "enabled": true,
-          "poster": "2027 A3",
-          "heading": "B2",
-          "nature": "滞留型",
-          "status": "未着手",
-          "date": "",
-          "memo": "",
-          "theme": "blue",
-          "secondTheme": "green"
+          "secondTheme": "red",
+          "headline": "スマホを出したら、／そのまま1戦。"
         },
         "14": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B3",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
-          "theme": "green",
-          "secondTheme": "yellow"
+          "theme": "blue",
+          "secondTheme": "blue",
+          "headline": "話を聞くより／1回やってみる。"
         },
         "15": {
           "enabled": true,
           "poster": "2027 A3",
-          "heading": "B1",
+          "heading": "",
           "nature": "通過型",
           "status": "未着手",
           "date": "",
           "memo": "",
           "theme": "yellow",
-          "secondTheme": "red"
+          "secondTheme": "yellow",
+          "headline": "ここ、避難所に／なること／知ってましたか？"
         }
       }
     }

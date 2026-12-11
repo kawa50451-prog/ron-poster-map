@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 from io import BytesIO
+from html import escape
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -39,13 +40,17 @@ def main():
             page.goto((ROOT / 'index.html').as_uri())
             specs = page.evaluate('window.FLYER_MOCKS')
             themes = page.evaluate('window.POSTER_THEMES')
+            data = page.evaluate('window.SHARED_DATA')
+            plus = next(p for p in data['plans'] if p['id'] == 'bplus-2027')
             jobs = [(key,spec,None) for key,spec in specs.items()]
-            # 全組合せを1回ずつ生成し、色・見出しの編集後も見本を表示できるようにする。
-            jobs += [(f'{color}-{heading}',specs[heading],color) for color in themes for heading in ['B1','B2','B3']]
+            for p in data['places']:
+                a = plus['assignments'][str(p['id'])]
+                lines = a['headline'].split('／')
+                jobs.append((f'bplus-{p["id"]:02d}',dict(lines=lines,gold=list(range(1,len(lines))),fontSize=72),a['theme']))
             for key, spec, color in jobs:
                 modified = html
                 if key != 'current':
-                    spans = ''.join('<span' + (' class="gold"' if i in spec['gold'] else '') + '>' + line + '</span>' for i, line in enumerate(spec['lines']))
+                    spans = ''.join('<span' + (' class="gold"' if i in spec['gold'] else '') + '>' + escape(line) + '</span>' for i, line in enumerate(spec['lines']))
                     hook = f'<div class="hook" style="left:64px;top:780px;font-size:{spec["fontSize"]}px;line-height:1.25">{spans}</div>'
                     modified, count = re.subn(r'<div class="hook"[^>]*>.*?</div>', lambda m: hook, html, count=1)
                     assert count == 1
@@ -53,27 +58,49 @@ def main():
                     t=themes[color]
                     modified=modified.replace('#e6bd67',t['accent'])
                     css=f'''<style>.backdrop::after{{content:"";position:absolute;inset:0;background:{t['base']};mix-blend-mode:color;opacity:.85}}
-                    .veil{{background:{t['dark']}c9}}
-                    .card[data-card="{t['cardId']}"]{{transform:scale(1.1)!important;transform-origin:top center;z-index:9!important}}
-                    .series{{position:absolute;right:64px;top:93px;z-index:10;font-size:16px;letter-spacing:.08em;color:{t['accent']}}}
-                    .series-footer{{position:absolute;left:64px;top:1698px;z-index:10;font-size:19px;letter-spacing:.06em}}</style>'''
-                    mark=f'<div class="series">SERIES {list(themes).index(color)+1:02d}/05 {t["name"]}・{t["card"]}</div><div class="series-footer">全5色、校内のどこかに。</div>'
-                    modified=modified.replace('</head>',css+'</head>').replace('</main>',mark+'</main>')
+                    .veil{{background:{t['dark']}c9}}</style>'''
+                    modified=modified.replace('</head>',css+'</head>')
                 (TEMP / 'l/index.html').write_text(modified, encoding='utf-8')
                 page.goto((TEMP / 'l/index.html').as_uri())
                 page.evaluate('document.fonts.ready')
                 failures = page.evaluate('Promise.all([...document.images].map(async i=>{try{await i.decode();return null}catch(e){return i.src}}))')
                 assert not any(failures), failures
-                bounds = page.locator('.hook').evaluate('(h)=>[...h.children].map(s=>{const r=document.createRange();r.selectNodeContents(s);const b=r.getBoundingClientRect();return {right:b.right,bottom:b.bottom}})')
-                assert all(b['right'] < 720 and b['bottom'] < 1120 for b in bounds), (key, bounds)
                 if color:
-                    assert page.locator('.series').evaluate('(e)=>e.getBoundingClientRect().bottom') < 120
+                    # 枠の位置・大きさ・重なり順は固定し、中身と識別子だけを交換する。
+                    page.evaluate('''cardId => {
+                        const slots=[...document.querySelectorAll('.card')];
+                        const before=slots.map(e=>e.getAttribute('style'));
+                        const center=slots.find(e=>e.dataset.card==='niigata');
+                        const theme=slots.find(e=>e.dataset.card===cardId);
+                        if(center!==theme){
+                            [center.innerHTML,theme.innerHTML]=[theme.innerHTML,center.innerHTML];
+                            [center.dataset.card,theme.dataset.card]=[theme.dataset.card,center.dataset.card];
+                        }
+                        if(slots.some((e,i)=>e.getAttribute('style')!==before[i]) || center.dataset.card!==cardId)
+                            throw Error('カード枠の保持・中央カードの検査に失敗');
+                    }''',t['cardId'])
+                measure = '(h)=>[...h.children].map(s=>{const r=document.createRange();r.selectNodeContents(s);const b=r.getBoundingClientRect();return {right:b.right,bottom:b.bottom}})'
+                size = spec['fontSize']
+                bounds = page.locator('.hook').evaluate(measure)
+                card_top = page.locator('.card').evaluate_all('(es)=>Math.min(...es.map(e=>e.getBoundingClientRect().top))')
+                if color:
+                    # 改行と位置は固定。全行を同じサイズで1pxずつ下げ、54pxを下限にする。
+                    while any(b['right'] >= 720 or b['bottom'] >= card_top for b in bounds) and size > 54:
+                        size -= 1
+                        page.locator('.hook').evaluate('(h,n)=>h.style.fontSize=n+"px"',size)
+                        bounds = page.locator('.hook').evaluate(measure)
+                assert all(b['right'] < 720 and b['bottom'] < card_top for b in bounds), (key, bounds)
+                if color:
+                    assert not page.locator('.series,.series-footer').count()
+                    assert '全5色、校内のどこかに。' not in page.locator('body').inner_text()
                     assert page.locator('.card').evaluate_all('(es)=>es.every(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=1240&&b.top>=1104&&b.bottom<1552})')
                 im = Image.open(BytesIO(page.screenshot(animations='disabled'))).convert('RGB').resize((620,877), Image.Resampling.LANCZOS)
                 im.quantize(colors=256).save(OUT / f'{key}.png', optimize=True)
-                print(json.dumps({'key':key,'fontSize':spec['fontSize'],'bounds':bounds,'bytes':(OUT / f'{key}.png').stat().st_size}))
+                print(json.dumps({'key':key,'fontSize':size,'bounds':bounds,'bytes':(OUT / f'{key}.png').stat().st_size}))
             for color,t in themes.items():
-                shutil.copyfile(OUT / f'{color}-{t["heading"]}.png',OUT / f'color-{color}.png')
+                shutil.copyfile(OUT / f'bplus-{t["representative"]:02d}.png',OUT / f'color-{color}.png')
+                for heading in ['B1','B2','B3']:
+                    (OUT / f'{color}-{heading}.png').unlink(missing_ok=True)
             browser.close()
         assert digest(source) == original_hash
     finally:

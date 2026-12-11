@@ -18,3 +18,7 @@ main{padding-top:14px}.plan-bar{margin-bottom:16px;display:flex;align-items:cent
 .color-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.theme-badge{display:inline-flex;align-items:center;gap:5px;color:#20372b;font-size:12px}.theme-badge i{width:12px;height:12px;display:inline-block;border:1px solid #20372b;border-radius:50%;flex:none}.theme-info{display:block;line-height:2;margin:6px 0}.theme-mode .marker:not(.cluster):not(.compared){background:var(--ink)!important;color:#101c13!important;border-color:#20372b!important}.theme-mode .marker.pin:hover{background:var(--ink)}
 #building-places button .theme-badge{display:inline-flex}
 @media(max-width:540px){.color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.bplus-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.work-headline{display:grid;grid-template-columns:110px 1fr;gap:12px}.headline-text{min-width:180px}.legend>span{max-width:100%}
+@media(max-width:900px) and (min-width:541px){.bplus-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:540px){.bplus-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.work-headline{grid-template-columns:85px 1fr}}
