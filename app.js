@@ -18,7 +18,7 @@ const assignment=(p,pl=plan())=>pl.assignments[p.id];
 function notify(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('#toast').hidden=true,6000);}
 function save(){data.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(data));$('#save-status').textContent='このブラウザに保存済み '+new Date().toLocaleTimeString('ja-JP');}catch(e){$('#save-status').textContent='自動保存できません。JSON に書き出してください。';notify('保存できません。JSON に書き出して保管してください。');}$('#load-shared').disabled=true;}
 function diff(p){const a=assignment(p),b=assignment(p,target());if(!a.enabled&&!b.enabled)return '対象外';if(!a.enabled)return '新規';if(!b.enabled)return '取りやめ';return ['poster','heading','nature'].some(k=>a[k]!==b[k])?'変更':'継続';}
-function describe(a){return a.enabled?`${a.poster} / ${a.heading} / ${a.nature}`:'貼らない';}
+function describe(a){const m=window.FLYER_MOCKS[a.heading];return a.enabled?`${a.poster} / ${a.heading}${m?' '+m.label+'：'+m.lines.join(''):''} / ${a.nature}`:'貼らない';}
 function difference(p){if(!compare)return '比較なし';const a=assignment(p),b=assignment(p,target());return `${diff(p)}：${describe(a)} → ${describe(b)}`;}
 function imageFor(b,f){return b==='全体図'||!ANCHORS[b]?'images/overview.png':`images/${b[0]}-${f==='階不明'?'all':f}.png`;}
 function visible(b=view,f=floor){return data.places.filter(p=>b==='全体図'?!ANCHORS[p.building]:p.building===b&&p.floor===f);}
@@ -32,6 +32,30 @@ function legend(){let h='<span>● 数字＝その棟の枚数</span><span class
 function showPage(name){page=name;document.querySelectorAll('[id^="page-"]').forEach(e=>e.hidden=e.id!=='page-'+name);document.querySelectorAll('[data-page]').forEach(e=>e.classList.toggle('active',e.dataset.page===name));}
 function go(b,f){view=b;floor=f||FLOORS[b]?.[0]||'階不明';$('#zoom').value=100;setZoom();showPage('map');render();}
 function pick(id){const p=data.places.find(x=>x.id===id);if(!p)return;selected=id;go(ANCHORS[p.building]?p.building:'全体図',p.floor);}
+const MOCKS=window.FLYER_MOCKS;
+function mockCard(key,label='',count=''){
+ const m=MOCKS[key];if(!m)return '<p class="small muted">この見出しは見本なし</p>';
+ return `<figure class="mock-card"><button type="button" data-mock="${key}" aria-label="${esc(m.label)}の見本を拡大"><img src="images/mock/${key}.png" alt="${esc(m.lines.join(''))}" width="620" height="877"></button><figcaption>${label?`<b>${esc(label)}</b><br>`:''}<strong>${key==='current'?'':key+' '}${esc(m.label)}</strong><p>${m.lines.map(esc).join('<br>')}</p>${esc(count)}</figcaption></figure>`;
+}
+function mockKey(pl,a){return a.enabled?(MOCKS[a.heading]?a.heading:pl.id==='current-2026'?'current':null):null;}
+function renderMocks(p){
+ const a=p&&assignment(p),b=p&&assignment(p,target()),ka=a&&mockKey(plan(),a),kb=b&&mockKey(target(),b);
+ $('#detail-mocks').innerHTML=p&&compare&&a.heading!==b.heading?`<p>変更前 → 変更後</p><div class="mock-pair"><div>${ka?mockCard(ka,'変更前'): '<p>変更前：見本なし / '+esc(describe(a))+'</p>'}</div><div>${kb?mockCard(kb,'変更後'):'<p>変更後：見本なし / '+esc(describe(b))+'</p>'}</div></div>`:ka&&ka!=='current'?mockCard(ka):'';
+ const bp=data.plans.find(pl=>pl.id==='b-2027');
+ const currentPlan=data.plans.find(pl=>pl.id==='current-2026');
+ $('#mock-gallery').innerHTML=Object.keys(MOCKS).map(k=>mockCard(k,'',k==='current'?`基準 ${data.places.filter(p=>assignment(p,currentPlan).enabled).length}か所`:`${k} ${bp?data.places.filter(p=>assignment(p,bp).enabled&&assignment(p,bp).heading===k).length:0}か所`)).join('');
+}
+function renderBuildingList(){
+ const section=$('#building-places');section.hidden=view==='全体図';if(section.hidden)return;
+ const ps=data.places.filter(p=>p.building===view),row=p=>{const a=assignment(p),m=MOCKS[a.heading];return `<button type="button" data-pick="${p.id}" class="${p.floor===floor?'this-floor':'other-floor'}" title="${esc(describe(a))}"><b>${p.id}. ${esc(p.name)}</b><span>${esc(p.floor+' / '+(a.enabled?a.heading+(m?' '+m.label:'')+' / '+a.nature:'貼らない'))}</span></button>`;};
+ section.innerHTML=`<h2>この棟の場所</h2><h3>${esc(floor)}</h3>${ps.filter(p=>p.floor===floor).map(row).join('')||'<p class="small muted">この階の場所はありません。</p>'}${ps.some(p=>p.floor!==floor)?'<h3>他の階・押すと移動</h3>'+ps.filter(p=>p.floor!==floor).sort((a,b)=>FLOORS[view].indexOf(a.floor)-FLOORS[view].indexOf(b.floor)||a.id-b.id).map(row).join(''):''}`;
+}
+const buildingPlaces=document.createElement('section');buildingPlaces.id='building-places';buildingPlaces.className='card';$('aside').prepend(buildingPlaces);
+const detailMocks=document.createElement('div');detailMocks.id='detail-mocks';$('#detail-compare').after(detailMocks);
+const modal=document.createElement('dialog');modal.id='mock-modal';modal.setAttribute('aria-labelledby','mock-modal-title');modal.innerHTML='<button type="button" id="close-mock">閉じる</button><h2 id="mock-modal-title"></h2><img id="mock-large" alt="">';document.body.append(modal);
+$('#close-mock').onclick=()=>modal.close();modal.addEventListener('click',e=>{const r=modal.getBoundingClientRect();if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close();});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-mock]');if(!t)return;const k=t.dataset.mock,m=MOCKS[k];$('#mock-modal-title').textContent=(k==='current'?'':k+' ')+m.label;$('#mock-large').src=`images/mock/${k}.png`;$('#mock-large').alt=m.lines.join('');modal.showModal();});
+$('#list-building').onchange=()=>render();
 function render(){
  $('#plan').innerHTML=data.plans.map(p=>`<option value="${esc(p.id)}"${p.id===planId?' selected':''}>${esc(p.name)}</option>`).join('');$('#target').innerHTML=data.plans.map(p=>`<option value="${esc(p.id)}"${p.id===targetId?' selected':''}>${esc(p.name)}</option>`).join('');$('#compare-label').hidden=!compare;$('#delete-plan').disabled=planId==='current-2026';
  $('#comparison-title').textContent=compare?`基準：${plan().name} → 比較：${target().name}`:`${plan().name} / ${plan().year}年`;
@@ -40,10 +64,11 @@ function render(){
  $('#buildings').innerHTML=['全体図',...Object.keys(ANCHORS)].map(b=>`<button data-building="${b}" class="${view===b?'active':''}">${b}</button>`).join('');$('#floors').innerHTML=view==='全体図'?'':FLOORS[view].map(f=>`<button data-floor="${f}" class="${floor===f?'active':''}">${f}</button>`).join('');
  $('#map-title').textContent=view==='全体図'?'学内全体図':`${view} / ${floor}`;$('#map-image').src=imageFor(view,floor);$('#map-image').alt=$('#map-title').textContent;$('#markers').innerHTML=visible().filter(p=>p.x!=null).map(marker).join('')+(view==='全体図'?Object.entries(ANCHORS).map(([b,xy])=>cluster(b,xy)).join(''):'');legend();
  $('#hint').textContent=editing?'編集モード：場所を選んで図をクリックすると配置、ドラッグで移動できます。':'棟の丸で詳細へ、ピンで場所を選択します。';
- $('#unplaced').innerHTML=visible().filter(p=>p.x==null).map(p=>`<button data-pick="${p.id}">${esc(p.code+' '+p.name)}</button>`).join('')||'<p class="small muted">この図の未配置はありません。</p>';$('#add').disabled=!editing;
- const p=data.places.find(x=>x.id===selected);$('#details').hidden=!p;$('#no-selection').hidden=!!p;$('#fields').disabled=!editing;$('#detail-compare').textContent=p&&compare?difference(p):'';
+ $('#unplaced').innerHTML=(view==='全体図'?data.places:visible()).filter(p=>p.x==null).map(p=>`<button data-pick="${p.id}">${esc(p.code+' '+p.name)}</button>`).join('')||'<p class="small muted">この図の未配置はありません。</p>';$('#add').disabled=!editing;
+ const p=visible().find(x=>x.id===selected);$('#details').hidden=!p;$('#no-selection').hidden=!!p;$('#fields').disabled=!editing;$('#detail-compare').textContent=p&&compare?difference(p):'';renderBuildingList();renderMocks(p);
  if(p){const a=assignment(p),f=$('#details');$('#selected-title').textContent=`${p.id} / ${p.code} / ${plan().name}`;for(const [k,values] of Object.entries({building:Object.keys(FLOORS),floor:FLOORS[p.building],heading:HEADINGS,nature:NATURES,status:STATUSES}))f.elements[k].innerHTML=options(values,p[k]??a[k]);for(const k of ['name','positionNote','code','order'])f.elements[k].value=p[k];for(const k of ['poster','date','memo'])f.elements[k].value=a[k];f.elements.enabled.checked=a.enabled;}
  $('#list-caption').textContent=$('#comparison-title').textContent;$('#rows').innerHTML=data.places.map(p=>{const a=assignment(p);return `<tr><td>${p.id}<br>${esc(p.code)}</td><td>${esc(p.building)}<br>${esc(p.floor)}</td><td><button data-pick="${p.id}">${esc(p.name)}</button>${p.x==null?'<br>未配置':''}</td><td>${a.enabled?'貼る':'貼らない'}</td><td>${esc(describe(a))}</td><td><select data-status="${p.id}" aria-label="${esc(p.code)}の状態">${options(STATUSES,a.status)}</select></td><td>${esc(difference(p))}</td></tr>`;}).join('');
+ const filterBuilding=$('#list-building').value;[...$('#rows').rows].forEach(row=>{row.hidden=!!filterBuilding&&row.cells[1].firstChild.textContent!==filterBuilding;});
  renderWork();renderQR();$('#base-url').value=data.settings.baseUrl;$('#version').textContent=`共有データの版：${data.dataVersion} / この編集の保存日時：${data.updatedAt}`;
 }
 function renderWork(){const ps=data.places.filter(p=>assignment(p).enabled||compare&&assignment(p,target()).enabled).sort((a,b)=>a.order-b.order||a.id-b.id);const done=ps.filter(p=>assignment(p).enabled?assignment(p).status==='貼り替え済み':assignment(p).status==='はがした').length;$('#work-plan').textContent=`作業する案：${plan().name}`;$('#progress').textContent=`完了 ${done}/${ps.length}か所`;$('#work-progress').max=ps.length||1;$('#work-progress').value=done;$('#work-rows').innerHTML=ps.map(p=>{const a=assignment(p);return `<article class="work-row"><button class="work-place" data-pick="${p.id}"><b>${p.order}. ${esc(p.name)}</b><span>${esc(p.building+' / '+p.floor+' / '+p.code)}</span></button><p>${esc(a.enabled?a.heading+' / '+a.status:'取りやめ・はがすだけ / '+a.status)}</p><div class="work-actions"><button data-work="remove" data-place="${p.id}" aria-pressed="${a.status==='はがした'||a.status==='貼り替え済み'}">${['はがした','貼り替え済み'].includes(a.status)?'✓ ':''}はがした</button><button data-work="paste" data-place="${p.id}" ${a.enabled?'':'disabled'} aria-pressed="${a.status==='貼り替え済み'}">${a.status==='貼り替え済み'?'✓ ':''}貼った</button></div></article>`;}).join('')||'<p>この案で作業する場所はありません。</p>';}
