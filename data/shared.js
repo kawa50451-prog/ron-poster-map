@@ -1,7 +1,7 @@
 window.SHARED_DATA = {
   "schemaVersion": 2,
-  "dataVersion": "2026-12-11T04:30:00.000Z",
-  "updatedAt": "2026-12-11T04:30:00.000Z",
+  "dataVersion": "2026-12-11T08:20:26.886Z",
+  "updatedAt": "2026-12-11T08:20:26.886Z",
   "settings": {
     "baseUrl": "https://readyorlab.com/"
   },
@@ -596,6 +596,178 @@ window.SHARED_DATA = {
           "status": "未着手",
           "date": "",
           "memo": ""
+        }
+      }
+    },
+    {
+      "id": "bplus-2027",
+      "name": "2027 案B+（色のシリーズ）",
+      "year": 2027,
+      "assignments": {
+        "1": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B3",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "red",
+          "secondTheme": "purple"
+        },
+        "2": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B3",
+          "nature": "滞留型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "purple",
+          "secondTheme": "blue"
+        },
+        "3": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "滞留型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "blue",
+          "secondTheme": "green"
+        },
+        "4": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "green",
+          "secondTheme": "yellow"
+        },
+        "5": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "yellow",
+          "secondTheme": "red"
+        },
+        "6": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "red",
+          "secondTheme": "purple"
+        },
+        "7": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "purple",
+          "secondTheme": "blue"
+        },
+        "8": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B2",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "blue",
+          "secondTheme": "green"
+        },
+        "9": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B2",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "green",
+          "secondTheme": "yellow"
+        },
+        "10": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "yellow",
+          "secondTheme": "red"
+        },
+        "11": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B2",
+          "nature": "滞留型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "red",
+          "secondTheme": "purple"
+        },
+        "12": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B3",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "purple",
+          "secondTheme": "blue"
+        },
+        "13": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B2",
+          "nature": "滞留型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "blue",
+          "secondTheme": "green"
+        },
+        "14": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B3",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "green",
+          "secondTheme": "yellow"
+        },
+        "15": {
+          "enabled": true,
+          "poster": "2027 A3",
+          "heading": "B1",
+          "nature": "通過型",
+          "status": "未着手",
+          "date": "",
+          "memo": "",
+          "theme": "yellow",
+          "secondTheme": "red"
         }
       }
     }
