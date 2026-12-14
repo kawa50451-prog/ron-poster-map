@@ -1,4 +1,7 @@
-"""見出しの見本を再生成: python render_mock.py。Playwright・Pillowを使用。"""
+"""見出しの見本を再生成: python render_mock.py。Playwright・Pillowを使用。
+試し刷り（案B+ の各色の代表5枚、A3・300dpi の連結PDF）: python render_mock.py --print <出力.pdf>
+"""
+import sys
 import hashlib
 import json
 import os
@@ -18,7 +21,9 @@ OUT = ROOT / 'images/mock'
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def main():
+PRINT_SCALE = 3508 / 1240  # A3 300dpi の幅（3508px）に合わせる
+
+def main(print_pdf=None):
     source = SOURCE / 'l/index.html'
     original_hash = digest(source)
     if TEMP.exists():
@@ -36,7 +41,7 @@ def main():
         OUT.mkdir(parents=True, exist_ok=True)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path='C:/Program Files/Google/Chrome/Application/chrome.exe', headless=True)
-            page = browser.new_page(viewport={'width':1240, 'height':1754})
+            page = browser.new_page(viewport={'width':1240, 'height':1754}, device_scale_factor=PRINT_SCALE if print_pdf else 1)
             page.goto((ROOT / 'index.html').as_uri())
             specs = page.evaluate('window.FLYER_MOCKS')
             themes = page.evaluate('window.POSTER_THEMES')
@@ -47,6 +52,10 @@ def main():
                 a = plus['assignments'][str(p['id'])]
                 lines = a['headline'].split('／')
                 jobs.append((f'bplus-{p["id"]:02d}',dict(lines=lines,gold=list(range(1,len(lines))),fontSize=72),a['theme']))
+            pages = []
+            if print_pdf:
+                reps = {f'bplus-{t["representative"]:02d}' for t in themes.values()}
+                jobs = [j for j in jobs if j[0] in reps]
             for key, spec, color in jobs:
                 modified = html
                 if key != 'current':
@@ -94,9 +103,17 @@ def main():
                     assert not page.locator('.series,.series-footer').count()
                     assert '全5色、校内のどこかに。' not in page.locator('body').inner_text()
                     assert page.locator('.card').evaluate_all('(es)=>es.every(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=1240&&b.top>=1104&&b.bottom<1552})')
+                if print_pdf:
+                    pages.append(Image.open(BytesIO(page.screenshot(animations='disabled'))).convert('RGB'))
+                    print(json.dumps({'key':key,'fontSize':size,'size':pages[-1].size}))
+                    continue
                 im = Image.open(BytesIO(page.screenshot(animations='disabled'))).convert('RGB').resize((620,877), Image.Resampling.LANCZOS)
                 im.quantize(colors=256).save(OUT / f'{key}.png', optimize=True)
                 print(json.dumps({'key':key,'fontSize':size,'bounds':bounds,'bytes':(OUT / f'{key}.png').stat().st_size}))
+            if print_pdf:
+                pages[0].save(print_pdf, save_all=True, append_images=pages[1:], resolution=300)
+                browser.close()
+                return
             for color,t in themes.items():
                 shutil.copyfile(OUT / f'bplus-{t["representative"]:02d}.png',OUT / f'color-{color}.png')
                 for heading in ['B1','B2','B3']:
@@ -108,4 +125,4 @@ def main():
         shutil.rmtree(TEMP)
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == '--print' else None)
