@@ -1,5 +1,20 @@
 # map-tool 改良の引き継ぎ
 
+## 2026-12-14 案B+採用と張り替え✓の共有
+
+- 採用案は `bplus-2027`。`data/shared.js` の該当案を `adopted: true` とし、共有版を `2026-12-14T01:16:00.000Z` へ更新。初期表示も案B+。比較用の案は残した。古い保存データに案B+がなければ、場所の識別子で初期割当を補う。本人の座標・場所名・見出し・色は変更していない。
+- 張り替え画面は案B+固定。回る順番、場所番号、場所名と棟・階、`images/mock/bplus-XX.png`、✓だけの行に変更。画像拡大、未完了フィルター、進捗、場所名から案B+のピンへの移動を実装。取り消しは同じボタンに「取り消す？」を5秒表示して2回目で確定。従来の状態選択は詳細欄に残す。
+- `poster-sync.js` を追加。Firebase compat SDK 9.23.0のapp/databaseだけを動的ロードし、`posterChecks/bplus-2027` を `on('value')` で購読する。場所番号の直下へ `{ done: boolean, at: firebase.database.ServerValue.TIMESTAMP }` の2項目だけを送る。ゲームのオンライン対戦とは別の場所であり、対戦の参照・変更はしない。ルールは本人がFirebase管理画面で入れる。本作業では本番への書き込み・ルール変更・git操作・公開なし。
+- 判断：SDKの自動再送による意図しない上書きを防ぐため、書き込みは同じDatabaseへのREST PUTとした。サーバー時刻指定はSDKの定数をJSON化する。購読の切断時と10秒のタイムアウトで送信を中断し、自動リトライしない。[Firebase公式のサーバー値・REST仕様](https://firebase.google.com/docs/database/rest/save-data#section-server-values)を確認した。端末時計は使わない。
+- 共有接続中は共有値が正。`ron-poster-checks-bplus-2027` に最終受信値と端末の未送信変更を分けて保存。file://・オフライン・SDK失敗時は端末だけで動く。再接続時に端末の記録を自動送信せず、「この端末の記録を共有に送る」で未送信の場所だけを明示的に送る。拒否時は「共有の書き込みが拒否されました（設定待ち）」を表示し、端末の記録を残す。配置のJSON入出力や初期化と✓の保存は独立。
+- 案B+のマップピン・講堂/体育館のピンに白縁の緑✓、全体図の棟に完了/対象数、一覧表の状態列に「貼った／未」を表示。
+- 検証：Playwrightで別の2ブラウザコンテキストを開き、同一オリジンのローカル模擬サーバーを共有する `window.POSTER_SYNC_ADAPTER` を注入。片方の✓がもう片方の張り替え画面とマップへ反映、W棟3/7、W棟1Fの✓、講堂/体育館の✓、一覧表、画像拡大、取り消し2回、未完了フィルター、切断中の端末保存・再接続で自動送信なし・明示送信、PERMISSION_DENIED、file://での保存と再読込、旧保存データに案B+がない場合の補完と座標維持、SDK読み込み失敗時の端末保存を確認。外部通信を遮断し、本番への通信0、コンソールエラー0。検証用localStorageは全コンテキストで消去した。
+- Firebaseの実アダプタもスタブで検証し、購読パス、PUT先、done/at以外を書かないこと、ServerValue.TIMESTAMP、拒否時の記録保持、切断時の送信中断、自動再送なしを確認。
+- 検証環境：既存Python Playwrightが求めるブラウザ版が未配置だったため、既存のChromium 1140を明示指定した。新規インストール・PC設定変更なし。今後も最初に既存実行ファイルを確認する。検証の一時スクリプトとログは終了時に削除し、写真と結果JSONだけ残す。
+- 残したファイル：このフォルダの `app.js`、`poster-sync.js`、`index.html`、`style.css`、`data/shared.js`、`data/notes.js`、`README.md`、`NOTES.md`。画像・座標データの変更なし。写真と結果は `%TEMP%\agent-jobs\poster-map6\` の `01-work-390-mixed.png`、`02-work-390-undo.png`、`03-overview-bplus.png`、`04-W-1F-check.png`、`verification.json`、`transport-verification.json`。
+- 次の手順：Claude Codeで差分レビュー後、本人がルールをFirebase管理画面へ設定し、別作業でGitHub Pagesへ公開する。
+
+
 2026-12-11。対象はこのフォルダだけ。git操作・公開・PC設定の変更なし。実装後のレビューとGitHub Pagesへの公開はClaude担当。
 
 ## 依頼と実装

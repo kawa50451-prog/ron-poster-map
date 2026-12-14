@@ -1,7 +1,7 @@
 window.SHARED_DATA = {
   "schemaVersion": 2,
-  "dataVersion": "2026-12-11T09:10:00.000Z",
-  "updatedAt": "2026-12-11T09:10:00.000Z",
+  "dataVersion": "2026-12-14T01:16:00.000Z",
+  "updatedAt": "2026-12-14T01:16:00.000Z",
   "settings": {
     "baseUrl": "https://readyorlab.com/"
   },
@@ -313,7 +313,8 @@ window.SHARED_DATA = {
           "date": "",
           "memo": ""
         }
-      }
+      },
+      "adopted": false
     },
     {
       "id": "b-2027",
@@ -455,7 +456,8 @@ window.SHARED_DATA = {
           "date": "",
           "memo": ""
         }
-      }
+      },
+      "adopted": false
     },
     {
       "id": "c-2027",
@@ -597,7 +599,8 @@ window.SHARED_DATA = {
           "date": "",
           "memo": ""
         }
-      }
+      },
+      "adopted": false
     },
     {
       "id": "bplus-2027",
@@ -784,7 +787,8 @@ window.SHARED_DATA = {
           "secondTheme": "yellow",
           "headline": "ここ、避難所に／なること／知ってましたか？"
         }
-      }
+      },
+      "adopted": true
     }
   ]
 };
