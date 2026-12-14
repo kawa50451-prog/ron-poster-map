@@ -1,6 +1,10 @@
 'use strict';
 const {FLOORS,blank,validate,nextCode}=window.MapData;
 const KEY='ron-poster-map-v2',OLD_KEY='ron-poster-map-v1';
+const canEdit=new URLSearchParams(location.search).get('edit')==='1';
+const LAYER_KEY='ron-poster-map-layers';
+let layers={current:true,new:true},selectedLayer='new',previewId=null;
+try{const s=JSON.parse(localStorage.getItem(LAYER_KEY));for(const k of ['current','new'])if(typeof s?.[k]==='boolean')layers[k]=s[k];}catch(_){}
 const STATUSES=['未着手','掲示中','はがした','貼り替え済み'];
 const HEADINGS=['共通','B1','B2','B3','P','D'],NATURES=['未確認','通過型','滞留型'];
 const ANCHORS={'S棟':[.49,.52],'L棟':[.30,.62],'W棟':[.29,.23]};
@@ -37,15 +41,40 @@ function imageFor(b,f){return b==='全体図'||!ANCHORS[b]?'images/overview.png'
 function visible(b=view,f=floor){return data.places.filter(p=>b==='全体図'?!ANCHORS[p.building]:p.building===b&&p.floor===f);}
 function active(p){return assignment(p).enabled||compare&&assignment(p,target()).enabled;}
 function ink(a){return color==='plain'?'#1e6b45':color==='theme'?(window.POSTER_THEMES[a.theme]?.base||'#647268'):COLORS[a[color]]||'#647268';}
-function marker(p){const a=assignment(p),b=assignment(p,target()),d=diff(p),direct=view==='全体図';if(!active(p)&&!editing)return '';
+function marker(p){if(!editing)return layerMarkers(p);const a=assignment(p),b=assignment(p,target()),d=diff(p),direct=view==='全体図';if(!active(p)&&!editing)return '';
  return `<button class="marker ${direct?'pin':''} ${selected===p.id?'selected':''} ${!active(p)?'inactive':''} ${compare?'compared':''}" data-pick="${p.id}" style="left:${p.x*100}%;top:${p.y*100}%;--ink:${compare?DIFFS[d][0]:ink(a)};--base:${ink(a)};--target:${ink(b)}" aria-label="${esc(p.code+' '+p.name+' '+(compare?difference(p):describe(a)))}" title="${esc(compare?difference(p):p.name)}"><span class="number">${p.id}</span>${compare?`<span class="base-ring ${a.enabled?'':'absent'}"></span><span class="target-ring ${b.enabled?'':'absent'}"></span><b class="diff-symbol">${DIFFS[d][1]}</b>`:''}${plusMode()&&a.enabled&&checks.done(p.id)?'<span class="check-badge" aria-label="貼った">✓</span>':''}${direct?`<small>${esc(p.name)}</small>`:''}</button>`;
 }
 function cluster(b,[x,y]){const ps=data.places.filter(p=>p.building===b),count=ps.filter(p=>assignment(p).enabled).length,to=ps.filter(p=>assignment(p,target()).enabled).length,changes=ps.filter(p=>['新規','取りやめ','変更'].includes(diff(p))).length;return `<button class="marker cluster" data-building="${b}" style="left:${x*100}%;top:${y*100}%" aria-label="${b} ${count}枚${compare?' → '+to+'枚':''}">${plusMode()?ps.filter(p=>assignment(p).enabled&&checks.done(p.id)).length+'/'+count:count}<small>${b} ${plusMode()?ps.filter(p=>assignment(p).enabled&&checks.done(p.id)).length+'/'+count:count+'枚'}${compare?' → '+to+'枚':''}</small>${compare?`<em>△${changes}</em>`:''}</button>`;}
-function legend(){let h='<span>● 数字＝その棟の枚数</span><span class="pin-key">◆ ピン＝1か所</span>';if(compare)h+='<span>同じ座標に重ねて表示：外周＝基準 / 内周＝比較、破線＝貼らない</span>'+Object.entries(DIFFS).filter(([k])=>k!=='対象外').map(([k,[c,s]])=>`<span style="color:${c}">${s} ${k}${k==='変更'?'：ポスター・見出し・性質・テーマ色':''}</span>`).join('');if(color!=='plain'){const vals=color==='theme'?Object.keys(window.POSTER_THEMES):[...new Set(data.places.flatMap(p=>[assignment(p)[color],...(compare?[assignment(p,target())[color]]:[])]))];h+=vals.map(v=>`<span style="color:${color==='theme'?'#20372b':COLORS[v]||'#647268'}">${color==='theme'?themeBadge(v)+' '+esc(window.POSTER_THEMES[v]?.meaning||'')+' → '+esc(window.POSTER_THEMES[v]?.places||''):'● '+esc(v)}</span>`).join('');h+='<span>棟の丸は集計です。色分けは詳細図のピンで確認できます。</span>';}$('#legend').innerHTML=h;}
-function showPage(name){page=name;document.querySelectorAll('[id^="page-"]').forEach(e=>e.hidden=e.id!=='page-'+name);document.querySelectorAll('[data-page]').forEach(e=>e.classList.toggle('active',e.dataset.page===name));}
+function legend(){$('#legend').innerHTML='<span>● 黒＝これまで（2026）</span><span>● 色＝新規（2027・テーマ色）</span><span>✓＝貼った</span>'+Object.keys(window.POSTER_THEMES).map(k=>themeBadge(k)).join('')+'<span>棟の緑の丸＝貼った数 / 対象数、黒い丸＝これまでの枚数</span>';}
+function showPage(name){page=name;$('.plan-bar').hidden=name==='map'||name==='work'||name==='settings';document.querySelectorAll('[id^="page-"]').forEach(e=>e.hidden=e.id!=='page-'+name);document.querySelectorAll('[data-page]').forEach(e=>e.classList.toggle('active',e.dataset.page===name));}
 function go(b,f){view=b;floor=f||FLOORS[b]?.[0]||'階不明';$('#zoom').value=100;setZoom();showPage('map');render();}
 function pick(id){const p=data.places.find(x=>x.id===id);if(!p)return;selected=id;go(ANCHORS[p.building]?p.building:'全体図',p.floor);}
 const THEMES=window.POSTER_THEMES;
+const layerPlan=k=>data.plans.find(p=>p.id===(k==='current'?'current-2026':'bplus-2027'));
+const layerEnabled=(p,k)=>layerPlan(k)?.assignments[p.id]?.enabled;
+function layerMarkers(p){
+ const both=layers.current&&layers.new&&layerEnabled(p,'current')&&layerEnabled(p,'new');
+ return ['current','new'].map(k=>{
+  if(!layers[k]||!layerEnabled(p,k))return '';
+  const a=assignment(p,layerPlan(k)),t=THEMES[a.theme],old=k==='current',shift=old&&both;
+  return `<button class="marker layer-pin ${old?'old-pin':'new-pin'} ${shift?'shifted':''} ${selected===p.id&&selectedLayer===k?'selected':''}" data-pick="${p.id}" data-layer="${k}" style="left:${p.x*100}%;top:${p.y*100}%;--ink:${old?'#111':t?.base||'#1e6b45'};--text:${old||['red','purple'].includes(a.theme)?'#fff':'#111'}" aria-label="${esc(p.id+' '+p.name+' '+(old?'これまで（2026）':'新規（2027） '+themeName(a.theme)))}"><span class="number">${p.id}</span>${!old&&checks.done(p.id)?'<span class="check-badge" aria-label="貼った">✓</span>':''}${view==='全体図'&&!shift?`<small>${esc(p.name)}</small>`:''}</button>`;
+ }).join('');
+}
+function layerCluster(b,[x,y]){
+ const ps=data.places.filter(p=>p.building===b),old=ps.filter(p=>layerEnabled(p,'current')).length,fresh=ps.filter(p=>layerEnabled(p,'new')),done=fresh.filter(p=>checks.done(p.id)).length;
+ return (layers.new?`<button class="marker cluster" data-building="${b}" style="left:${x*100}%;top:${y*100}%" aria-label="${b} ${done}/${fresh.length}">${done}/${fresh.length}<small>${b} ${done}/${fresh.length}</small></button>`:'')+(layers.current?`<button class="marker cluster old-cluster ${layers.new?'beside':''}" data-building="${b}" style="left:${x*100}%;top:${y*100}%" aria-label="${b} これまで ${old}枚">${old}${!layers.new?`<small>${b} ${old}枚</small>`:''}</button>`:'');
+}
+const legacyCluster=cluster;
+cluster=(b,xy)=>editing?legacyCluster(b,xy):layerCluster(b,xy);
+function renderPreview(){
+ if(previewId==null)return;
+ const p=data.places.find(p=>p.id===previewId);if(!p)return;
+ const a=assignment(p,layerPlan('new')),done=checks.done(p.id);
+ $('#mock-modal-title').textContent=`${p.id}. ${p.name} / ${p.building} ${p.floor}`;
+ $('#preview-info').textContent=`${themeName(a.theme)} / ${done?'貼った':'未'}`;
+ $('#preview-check').innerHTML=`<button class="check-button ${undoId===p.id?'undo-confirm':''}" data-check="${p.id}" aria-pressed="${done}" ${checks.busy(p.id)?'disabled':''}>${undoId===p.id?'取り消す？':done?'✓ 貼った':'✓'}</button>`;
+}
+function openPreview(p){previewId=p.id;$('#mock-large').src=`images/mock/bplus-${String(p.id).padStart(2,'0')}.png`;$('#mock-large').alt=p.id+'番のポスター';renderPreview();if(!modal.open)modal.showModal();}
 const themeName=k=>THEMES[k]?THEMES[k].name+'・'+THEMES[k].card:'未指定';
 const themeBadge=k=>THEMES[k]?`<span class="theme-badge"><i style="background:${THEMES[k].base}"></i>${esc(themeName(k))}</span>`:'';
 const themeInfo=a=>a.theme?`<span class="theme-info">前期 ${themeBadge(a.theme)} / 後期 ${themeBadge(a.secondTheme)}</span>`:'';
@@ -77,11 +106,13 @@ function renderBuildingList(){
 }
 const buildingPlaces=document.createElement('section');buildingPlaces.id='building-places';buildingPlaces.className='card';$('aside').prepend(buildingPlaces);
 const detailMocks=document.createElement('div');detailMocks.id='detail-mocks';$('#detail-compare').after(detailMocks);
-const modal=document.createElement('dialog');modal.id='mock-modal';modal.setAttribute('aria-labelledby','mock-modal-title');modal.innerHTML='<button type="button" id="close-mock">閉じる</button><h2 id="mock-modal-title"></h2><img id="mock-large" alt="">';document.body.append(modal);
+const modal=document.createElement('dialog');modal.id='mock-modal';modal.setAttribute('aria-labelledby','mock-modal-title');modal.innerHTML='<button type="button" id="close-mock">閉じる</button><h2 id="mock-modal-title"></h2><p id="preview-info"></p><img id="mock-large" alt=""><div id="preview-check"></div>';document.body.append(modal);
+modal.addEventListener('close',()=>{previewId=null;$('#preview-info').textContent='';$('#preview-check').innerHTML='';});
 $('#close-mock').onclick=()=>modal.close();modal.addEventListener('click',e=>{const r=modal.getBoundingClientRect();if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close();});
-document.addEventListener('click',e=>{const t=e.target.closest('[data-mock]');if(!t)return;const k=t.dataset.mock,m=MOCKS[k];$('#mock-modal-title').textContent=(k==='current'?'':k+' ')+m.label;$('#mock-large').src=`images/mock/${k}.png`;$('#mock-large').alt=m.lines.join('');modal.showModal();});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-mock]');if(!t)return;previewId=null;$('#preview-info').textContent='';$('#preview-check').innerHTML='';const k=t.dataset.mock,m=MOCKS[k];$('#mock-modal-title').textContent=(k==='current'?'':k+' ')+m.label;$('#mock-large').src=`images/mock/${k}.png`;$('#mock-large').alt=m.lines.join('');modal.showModal();});
 $('#list-building').onchange=()=>render();
 function render(){
+ renderPreview();$('.plan-bar').hidden=page==='map'||page==='work'||page==='settings';$('#layer-current').checked=layers.current;$('#layer-new').checked=layers.new;
  $('#color').value=color;document.body.classList.toggle('theme-mode',color==='theme');document.querySelectorAll('.theme-field').forEach(e=>e.hidden=!Object.values(plan().assignments).some(a=>a.theme));
  $('#plan').innerHTML=data.plans.map(p=>`<option value="${esc(p.id)}"${p.id===planId?' selected':''}>${esc(p.name)}</option>`).join('');$('#target').innerHTML=data.plans.map(p=>`<option value="${esc(p.id)}"${p.id===targetId?' selected':''}>${esc(p.name)}</option>`).join('');$('#compare-label').hidden=!compare;$('#delete-plan').disabled=planId==='current-2026';
  $('#comparison-title').textContent=compare?`基準：${plan().name} → 比較：${target().name}`:`${plan().name} / ${plan().year}年`;
@@ -91,7 +122,7 @@ function render(){
  $('#map-title').textContent=view==='全体図'?'学内全体図':`${view} / ${floor}`;$('#map-image').src=imageFor(view,floor);$('#map-image').alt=$('#map-title').textContent;$('#markers').innerHTML=visible().filter(p=>p.x!=null).map(marker).join('')+(view==='全体図'?Object.entries(ANCHORS).map(([b,xy])=>cluster(b,xy)).join(''):'');legend();
  $('#hint').textContent=editing?'編集モード：場所を選んで図をクリックすると配置、ドラッグで移動できます。':'棟の丸で詳細へ、ピンで場所を選択します。';
  $('#unplaced').innerHTML=(view==='全体図'?data.places:visible()).filter(p=>p.x==null).map(p=>`<button data-pick="${p.id}">${esc(p.code+' '+p.name)}</button>`).join('')||'<p class="small muted">この図の未配置はありません。</p>';$('#add').disabled=!editing;
- const p=visible().find(x=>x.id===selected);$('#details').hidden=!p;$('#no-selection').hidden=!!p;$('#fields').disabled=!editing;$('#detail-compare').textContent=p&&compare?difference(p):'';renderBuildingList();renderMocks(p);
+ const p=visible().find(x=>x.id===selected);$('#details').hidden=!p||!canEdit;$('#public-detail').hidden=!p||editing;if(p)$('#public-detail').innerHTML=`<p><b>${esc(p.name)}</b><br>${esc(p.building+' / '+p.floor)}</p>${selectedLayer==='current'?'<img class="old-poster" src="images/poster-2026.png" alt="2026 校内掲示用">':`<p>${themeBadge(assignment(p,layerPlan('new')).theme)}</p><button type="button" data-preview="${p.id}">ポスターを見る</button>`}`;$('#no-selection').hidden=!!p;$('#fields').disabled=!editing;$('#detail-compare').textContent=p&&compare?difference(p):'';renderBuildingList();renderMocks(p);if(!editing)$('#detail-mocks').innerHTML='';
  if(p){const a=assignment(p),f=$('#details');$('#heading-kind').hidden=a.headline!=null;$('#headline-field').hidden=a.headline==null;f.elements.headline.value=a.headline??'';$('#selected-title').textContent=`${p.id} / ${p.code} / ${plan().name}`;for(const [k,values] of Object.entries({building:Object.keys(FLOORS),floor:FLOORS[p.building],heading:HEADINGS,nature:NATURES,status:STATUSES}))f.elements[k].innerHTML=options(values,p[k]??a[k]);for(const k of ['theme','secondTheme'])f.elements[k].innerHTML='<option value="">未指定</option>'+Object.entries(THEMES).map(([v,t])=>`<option value="${v}"${a[k]===v?' selected':''}>${t.name}・${t.card}</option>`).join('');for(const k of ['name','positionNote','code','order'])f.elements[k].value=p[k];for(const k of ['poster','date','memo'])f.elements[k].value=a[k];f.elements.enabled.checked=a.enabled;}
  $('#list-caption').textContent=$('#comparison-title').textContent;$('#rows').innerHTML=data.places.map(p=>{const a=assignment(p);return `<tr><td>${p.id}<br>${esc(p.code)}</td><td>${esc(p.building)}<br>${esc(p.floor)}</td><td><button data-pick="${p.id}">${esc(p.name)}</button>${p.x==null?'<br>未配置':''}</td><td>${a.enabled?'貼る':'貼らない'}</td><td>${esc(describe(a))}${themeInfo(a)}</td><td class="headline-text">${esc(headline(a))}</td><td>${plusMode()?(checks.done(p.id)?'貼った':'未'):`<select data-status="${p.id}" aria-label="${esc(p.code)}の状態">${options(STATUSES,a.status)}</select>`}</td><td>${esc(difference(p))}</td></tr>`;}).join('');
  const filterBuilding=$('#list-building').value;[...$('#rows').rows].forEach(row=>{row.hidden=!!filterBuilding&&row.cells[1].firstChild.textContent!==filterBuilding;});
@@ -108,12 +139,12 @@ $('#unfinished-only').onchange=()=>renderWork();
 $('#upload-checks').onclick=()=>checks.upload();
 function qrUrl(p){const u=new URL(data.settings.baseUrl);u.searchParams.set('src',`${plan().year}-${p.code}`);return u.href;}
 function renderQR(){$('#qr-caption').textContent=`表2　${plan().name} の場所別 URL`;$('#qr-rows').innerHTML=data.places.filter(p=>assignment(p).enabled).map(p=>`<tr><td>${esc(p.code)}</td><td>${esc(p.name)}${themeInfo(assignment(p))}</td><td class="url">${esc(qrUrl(p))}</td><td><button data-copy="${p.id}">コピー</button></td></tr>`).join('');}
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.page)showPage(t.dataset.page);if(t.dataset.building)go(t.dataset.building);if(t.dataset.floor)go(view,t.dataset.floor);if(t.dataset.pick){const fromWork=!!t.closest('#work-rows');if(fromWork){planId='bplus-2027';compare=false;$('#compare').checked=false;}pick(+t.dataset.pick);if(fromWork)$('#map').scrollIntoView({block:'center'});}
- if(t.dataset.check){const id=Number(t.dataset.check);if(checks.done(id)&&undoId!==id){undoId=id;clearTimeout(undoTimer);undoTimer=setTimeout(()=>{undoId=null;renderWork();},5000);renderWork();}else{undoId=null;clearTimeout(undoTimer);checks.set(id,!checks.done(id));}}
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.page)showPage(t.dataset.page);if(t.dataset.building)go(t.dataset.building);if(t.dataset.floor)go(view,t.dataset.floor);if(t.dataset.preview)openPreview(data.places.find(p=>p.id===+t.dataset.preview));if(t.dataset.pick){selectedLayer=t.dataset.layer||'new';const fromWork=!!t.closest('#work-rows');if(fromWork){planId='bplus-2027';compare=false;$('#compare').checked=false;}pick(+t.dataset.pick);if(t.dataset.layer==='new'&&!editing)openPreview(data.places.find(p=>p.id===+t.dataset.pick));if(fromWork)$('#map').scrollIntoView({block:'center'});}
+ if(t.dataset.check){const id=Number(t.dataset.check);if(checks.done(id)&&undoId!==id){undoId=id;clearTimeout(undoTimer);undoTimer=setTimeout(()=>{undoId=null;renderWork();renderPreview();},5000);renderWork();renderPreview();}else{undoId=null;clearTimeout(undoTimer);checks.set(id,!checks.done(id));}}
  if(t.dataset.copy){const p=data.places.find(p=>p.id===+t.dataset.copy),url=qrUrl(p);try{await navigator.clipboard.writeText(url);notify('URL をコピーしました。');}catch(e){$('#copy-fallback-label').hidden=false;$('#copy-fallback').value=url;$('#copy-fallback').focus();$('#copy-fallback').select();if(document.execCommand('copy'))notify('URL をコピーしました。');else notify('選択された URL をコピーしてください。');}}
 });
-$('#plan').onchange=e=>{planId=e.target.value;color=Object.values(plan().assignments).some(a=>a.theme)?'theme':'plain';render();};$('#target').onchange=e=>{targetId=e.target.value;render();};$('#compare').onchange=e=>{compare=e.target.checked;render();};$('#color').onchange=e=>{color=e.target.value;render();};$('#edit').onchange=e=>{editing=e.target.checked;render();};
-function transaction(fn){try{const next=clone(data);fn(next);data=validate(next);save();render();return true;}catch(e){notify(e.message);render();return false;}}
+$('#plan').onchange=e=>{planId=e.target.value;color=Object.values(plan().assignments).some(a=>a.theme)?'theme':'plain';render();};$('#target').onchange=e=>{targetId=e.target.value;render();};$('#compare').onchange=e=>{compare=e.target.checked;render();};$('#color').onchange=e=>{color=e.target.value;render();};$('#edit').onchange=e=>{editing=canEdit&&e.target.checked;render();};
+function transaction(fn){if(!canEdit)return false;try{const next=clone(data);fn(next);data=validate(next);save();render();return true;}catch(e){notify(e.message);render();return false;}}
 $('#plan-year').onchange=e=>transaction(d=>d.plans.find(p=>p.id===planId).year=Number(e.target.value));
 $('#details').onsubmit=e=>e.preventDefault();$('#details').onchange=e=>{if(!editing)return;const k=e.target.name;if(!k)return;const value=e.target.type==='checkbox'?e.target.checked:e.target.value;transaction(d=>{const p=d.places.find(p=>p.id===selected),a=d.plans.find(x=>x.id===planId).assignments[selected];if(['building','floor','name','positionNote','code','order'].includes(k)){p[k]=k==='order'?Number(value):value;if(k==='building'){p.floor=FLOORS[value][0];p.x=p.y=null;view=ANCHORS[value]?value:'全体図';floor=p.floor;}if(k==='floor'){p.x=p.y=null;floor=value;}}else if(['theme','secondTheme'].includes(k)){if(value)a[k]=value;else delete a[k];}else a[k]=value;});};
 $('#rows').onchange=e=>{if(e.target.dataset.status)transaction(d=>d.plans.find(p=>p.id===planId).assignments[e.target.dataset.status].status=e.target.value);};
@@ -136,6 +167,17 @@ $('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const 
 $('#save-url').onclick=()=>transaction(d=>d.settings.baseUrl=$('#base-url').value.trim());
 $('#csv').onclick=()=>{const cell=v=>'"'+String(v).replace(/"/g,'""')+'"';const rows=[['案','年','ID','場所','URL','前期の色','後期の色'],...data.places.filter(p=>assignment(p).enabled).map(p=>[plan().name,plan().year,p.code,p.name,qrUrl(p),themeName(assignment(p).theme),themeName(assignment(p).secondTheme)])];download('qr-'+plan().year+'.csv','\uFEFF'+rows.map(r=>r.map(v=>cell(/^[=+\-@\t\r]/.test(String(v))?"'"+v:v)).join(',')).join('\r\n'),'text/csv;charset=utf-8');};
 $('#notes').innerHTML=window.PLAN_NOTES;
-function preparePrint(){const old=view,oldFloor=floor;let h=`<h1>${esc(plan().name)}</h1><p>${esc($('#comparison-title').textContent)}</p>`;const maps=[['全体図','階不明'],...Object.keys(ANCHORS).flatMap(b=>FLOORS[b].filter(f=>data.places.some(p=>p.building===b&&p.floor===f&&active(p))).map(f=>[b,f]))];for(const [b,f] of maps){view=b;floor=f;h+=`<section class="print-page"><h2>${esc(b+' / '+f)}</h2><div class="map"><img src="${imageFor(b,f)}" alt="${b}"><div class="print-markers">${visible().filter(p=>p.x!=null).map(marker).join('')}${b==='全体図'?Object.entries(ANCHORS).map(([b,xy])=>cluster(b,xy)).join(''):''}</div></div><p>未配置：${visible().filter(p=>p.x==null&&active(p)).map(p=>esc(p.name)).join('、')||'なし'}</p></section>`;}view=old;floor=oldFloor;const table=$('#page-list table').cloneNode(true);table.querySelectorAll('select').forEach(s=>s.replaceWith(document.createTextNode(s.value)));$('#print-pages').innerHTML=h+table.outerHTML;}
+function preparePrint(){const old=view,oldFloor=floor;let h=`<h1>${esc(plan().name)}</h1><p>${esc($('#comparison-title').textContent)}</p>`;const maps=[['全体図','階不明'],...Object.keys(ANCHORS).flatMap(b=>FLOORS[b].filter(f=>data.places.some(p=>p.building===b&&p.floor===f&&(editing?active(p):['current','new'].some(k=>layers[k]&&layerEnabled(p,k))))).map(f=>[b,f]))];for(const [b,f] of maps){view=b;floor=f;h+=`<section class="print-page"><h2>${esc(b+' / '+f)}</h2><div class="map"><img src="${imageFor(b,f)}" alt="${b}"><div class="print-markers">${visible().filter(p=>p.x!=null).map(marker).join('')}${b==='全体図'?Object.entries(ANCHORS).map(([b,xy])=>cluster(b,xy)).join(''):''}</div></div><p>未配置：${visible().filter(p=>p.x==null&&active(p)).map(p=>esc(p.name)).join('、')||'なし'}</p></section>`;}view=old;floor=oldFloor;const table=$('#page-list table').cloneNode(true);table.querySelectorAll('select').forEach(s=>s.replaceWith(document.createTextNode(s.value)));$('#print-pages').innerHTML=h+table.outerHTML;}
 window.addEventListener('beforeprint',preparePrint);$('#print').onclick=async()=>{preparePrint();await Promise.all([...$('#print-pages img')].map(i=>i.decode().catch(()=>{})));window.print();};
-render();checks.start(()=>render());if(boot)notify(boot);
+setupAccess();render();checks.start(()=>render());if(boot)notify(boot);
+
+function setupAccess(){
+ const controls=document.createElement('div');controls.className='layer-controls';controls.innerHTML='<strong>表示</strong><label><input type="checkbox" id="layer-current"> これまで（2026）</label><label><input type="checkbox" id="layer-new"> 新規（2027）</label>';$('#page-map').prepend(controls);
+ controls.onchange=()=>{layers={current:$('#layer-current').checked,new:$('#layer-new').checked};try{localStorage.setItem(LAYER_KEY,JSON.stringify(layers));}catch(_){notify('表示の選択を保存できません。');}render();};
+ const detail=document.createElement('div');detail.id='public-detail';$('#details').before(detail);
+ $('#edit').closest('section').hidden=!canEdit;
+ if(!canEdit){
+  for(const id of ['plan-year','duplicate','rename','delete-plan','import','export-js','reset','base-url','save-url']){const el=$('#'+id);(el.closest('label')||el).hidden=true;el.disabled=true;}
+  $('#save-status').textContent='配置確定・閲覧用';
+ }
+}

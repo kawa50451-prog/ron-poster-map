@@ -1,7 +1,7 @@
 window.SHARED_DATA = {
   "schemaVersion": 2,
-  "dataVersion": "2026-12-14T01:16:00.000Z",
-  "updatedAt": "2026-12-14T01:16:00.000Z",
+  "dataVersion": "2026-12-14T02:30:00.000Z",
+  "updatedAt": "2026-12-14T02:30:00.000Z",
   "settings": {
     "baseUrl": "https://readyorlab.com/"
   },
