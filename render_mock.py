@@ -1,5 +1,6 @@
 """見出しの見本を再生成: python render_mock.py。Playwright・Pillowを使用。
 試し刷り（案B+ の各色の代表5枚、A3・300dpi の連結PDF）: python render_mock.py --print <出力.pdf>
+印刷用（案B+ の15か所すべて、番号順）: python render_mock.py --print-all <出力.pdf>
 """
 import sys
 import hashlib
@@ -23,7 +24,7 @@ def digest(path):
 
 PRINT_SCALE = 3508 / 1240  # A3 300dpi の幅（3508px）に合わせる
 
-def main(print_pdf=None):
+def main(print_pdf=None, print_all=False):
     source = SOURCE / 'l/index.html'
     original_hash = digest(source)
     if TEMP.exists():
@@ -55,7 +56,7 @@ def main(print_pdf=None):
             pages = []
             if print_pdf:
                 reps = {f'bplus-{t["representative"]:02d}' for t in themes.values()}
-                jobs = [j for j in jobs if j[0] in reps]
+                jobs = [j for j in jobs if (j[0].startswith('bplus-') if print_all else j[0] in reps)]
             for key, spec, color in jobs:
                 modified = html
                 if key != 'current':
@@ -125,4 +126,7 @@ def main(print_pdf=None):
         shutil.rmtree(TEMP)
 
 if __name__ == '__main__':
-    main(sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == '--print' else None)
+    if len(sys.argv) > 2 and sys.argv[1] in ('--print', '--print-all'):
+        main(sys.argv[2], sys.argv[1] == '--print-all')
+    else:
+        main()
